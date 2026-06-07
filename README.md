@@ -1,92 +1,100 @@
-# 🛰️ LEO Satellite Communication System — End-to-End Design & Analysis
+<div align="center">
 
-> **From orbit mechanics to bit errors** — a full-stack satellite link simulator built in MATLAB, covering channel coding, GNSS ranging, waveform design, and real-world LEO scenario modeling across a global ground station network.
+![header](https://readme-typing-svg.demolab.com?font=Fira+Code&size=26&pause=1000&color=F5A623&center=true&vCenter=true&width=800&lines=🛰️+LEO+Satellite+Communication+Simulator;From+orbit+mechanics+to+bit+errors.;LDPC+·+OTFS+·+GNSS+ranging+·+Link+budget.)
+
+```
+███████╗ █████╗ ████████╗ ██████╗ ██████╗ ███╗   ███╗███╗   ███╗
+██╔════╝██╔══██╗╚══██╔══╝██╔════╝██╔═══██╗████╗ ████║████╗ ████║
+███████╗███████║   ██║   ██║     ██║   ██║██╔████╔██║██╔████╔██║
+╚════██║██╔══██║   ██║   ██║     ██║   ██║██║╚██╔╝██║██║╚██╔╝██║
+███████║██║  ██║   ██║   ╚██████╗╚██████╔╝██║ ╚═╝ ██║██║ ╚═╝ ██║
+╚══════╝╚═╝  ╚═╝   ╚═╝    ╚═════╝ ╚═════╝ ╚═╝     ╚═╝╚═╝     ╚═╝
+   LDPC · OTFS · T4B ranging · LEO link budget · ITU-R P.618
+```
+
+[![MATLAB](https://img.shields.io/badge/MATLAB-R2023a%2B-orange?style=flat-square&logo=mathworks)](https://www.mathworks.com/)
+[![Standards](https://img.shields.io/badge/Standards-CCSDS_%7C_ITU--R_P.618-F5A623?style=flat-square)](#)
+[![Domain](https://img.shields.io/badge/Domain-Satellite_Comms_%7C_Waveform_Design-blue?style=flat-square)](#)
+[![Toolboxes](https://img.shields.io/badge/Toolboxes-SatComms_%7C_Comms_%7C_Signal_Processing-blueviolet?style=flat-square)](#)
+
+</div>
 
 ---
 
-## What This Is
-
-A comprehensive simulation suite that takes a 500 km sun-synchronous LEO satellite and asks the hard questions: *Can it talk to the ground? How reliably? What happens when it rains? Can a receiver find it in a sea of Doppler shifts?*
+A full-stack satellite link simulator that takes a 500 km sun-synchronous LEO satellite and asks the hard questions: *Can it talk to the ground? How reliably? What happens when it rains? Can a receiver find it in a sea of Doppler shifts?*
 
 Four interconnected modules — each independently rigorous, together forming a complete picture of a real satellite communication chain.
 
 ---
 
-## The Stack
-
-**Language:** MATLAB + Satellite Communications Toolbox · Signal Processing Toolbox · Communications Toolbox
-
-**Standards:** CCSDS 131.0-B (TM/TC LDPC codes) · CCSDS 414.1-B (ranging waveforms) · ITU-R P.618 (rain attenuation)
-
----
-
 ## Modules
 
-### 🔴 `Sat_Scenario/` — Realistic LEO Link Budget
+### 🔴 `SatComm.m` — Realistic LEO Link Budget
 
-The centerpiece. A MATLAB `satelliteScenario` object simulates an Earth Observation satellite in a 500 km, 97.4° inclined SSO orbit over a full week, communicating with four polar ground stations across three continents.
+A MATLAB `satelliteScenario` object simulates an Earth Observation satellite in a 500 km, 97.4° SSO orbit over a full week, communicating with four polar ground stations across three continents.
 
-**What's modeled:**
-- X-band downlink at 8.2 GHz with QPSK modulation and rate-1/2 coding (64 Mbps net)
-- Full Gaussian antenna patterns (0.183 m satellite dish, 3.7 m ground dishes)
-- **Dual-condition analysis:** clear sky vs. rain attenuation via ITU-R P.618 propagation model
-- Per-station Eb/N₀ margin tracking against a hard BER < 10⁻⁶ threshold
+**Orbit & link parameters (from source):**
+- X-band downlink at **8.2 GHz**, QPSK modulation, rate-1/2 coding → **64 Mbps net**
+- Satellite dish: 0.183 m, aperture efficiency 65% — Ground dish: 3.7 m
+- TX power: 1.76 dBW; system losses modelled per station
+- Eb/N₀ threshold: 2.3 dB (BER < 10⁻⁶) + 4 dB safety margin → `thSNR` computed automatically
 
-**Ground network:** Inuvik (Canada), Svalbard (Norway), Awarua (New Zealand), Troll (Antarctica)
+**Dual-condition analysis:**
+- Clear sky: G/T = 25 dB/K per station
+- Rain: ITU-R P.618 `p618PropagationLosses()` — sky noise temperature `Tsky_rain` added to receiver noise → `GT_rain` recomputed per station
 
-**KPIs extracted per station and network aggregate:**
-| Metric | Computed |
-|---|---|
-| Daily link availability | % of time above SNR threshold |
-| Mean / max contact latency | Inter-pass gap statistics |
-| Mean daily capacity | Tbits/day under clear sky |
-| Mean daily accesses | Passes per station per day |
+**Ground network:** Inuvik (Canada, 68.35°N) · Svalbard (Norway) · Awarua (New Zealand) · Troll (Antarctica)
+
+**KPIs extracted per station:**
+- Daily link availability (% time above Eb/N₀ threshold)
+- Mean/max contact latency, mean daily capacity (Tbits/day), mean daily accesses
 
 ---
 
-### 🟡 `Coding/` — LDPC Channel Coding via Monte Carlo
+### 🟡 `TC_128_64.m` / `TM_2048_1024_Fast.m` — CCSDS LDPC Coding
 
-Two LDPC decoders implemented from scratch and benchmarked through Monte Carlo simulation:
+Two LDPC decoders implemented from scratch and benchmarked via Monte Carlo:
 
-**Telecommand (TC) link** — `(128, 64)` LDPC code, rate 1/2
-- Normalized Min-Sum (NMS) iterative belief propagation decoder
-- Tanner graph explicitly constructed from parity-check matrix `H`
-- Up to 50 decoding iterations with damping factor α = 0.8
+**Telecommand (TC) link — `(128, 64)` LDPC, rate 1/2:**
+- Normalized Min-Sum (NMS) belief propagation, Tanner graph explicitly constructed from `H`
+- Up to 50 decoding iterations, damping factor α = 0.8
 
-**Telemetry (TM) link** — `(2048, 1024)` AR4JA LDPC code, rate 1/2
+**Telemetry (TM) link — `(2048, 1024)` AR4JA LDPC, rate 1/2:**
 - Full QPSK modulation chain (I/Q mapping, soft LLR computation)
-- NMS decoder with punctured systematic bits
-- BER and BLER tracked vs. Eb/N₀ under AWGN
+- NMS decoder with punctured systematic bits; BER and BLER tracked vs. Eb/N₀
 
-Both codes are from the CCSDS standard — the same codes flying on real spacecraft.
+Both codes from the **CCSDS 131.0-B standard** — the same codes flying on real spacecraft.
 
 ---
 
-### 🟢 `Ranging/` — GNSS Acquisition & Pseudorandom Code Design
+### 🟢 `Ranging_Simulation.m` — GNSS Acquisition & PN Code Design
 
-Models the acquisition stage of a GNSS-like receiver — finding a satellite's signal in time and frequency when you don't know either.
+Models the acquisition stage of a GNSS-like receiver.
 
-**PN code generation:** Weighted-Voting Balanced Tausworthe sequence (T4B, ν=4), built from six cascaded linear feedback shift registers with periods [2, 7, 11, 15, 19, 23]. The combined code length is their product — over 1 million chips.
+**PN code generation — Weighted-Voting Balanced Tausworthe (T4B, ν=4):**
+- Six cascaded LFSRs with periods `[2, 7, 11, 15, 19, 23]` — combined code length = product ≈ 1M chips
+- Combining rule: `sign(4·C1 + C2 − C3 − C4 + C5 − C6)`
+- Circular autocorrelation validated: sharp main peak with near-zero sidelobes
 
 **Acquisition pipeline:**
-1. Code autocorrelation analysis (circular, baseband and IF)
-2. IF signal generation at 10 MHz with Doppler-shifted carrier (≈778 Hz offset)
-3. 2D Cross-Ambiguity Function (CAF) sweep over a ±10 kHz Doppler search space
-4. Peak detection in delay-Doppler space, visualized as a 3D surface and top-down heatmap
+- IF signal at 10 MHz with Doppler-shifted carrier (+777.93 Hz offset)
+- 2D Cross-Ambiguity Function (CAF) sweep over ±10 kHz Doppler search space
+- Peak detection in delay-Doppler space → 3D surface + heatmap visualization
 
-**Spectrum analysis** (`Spectrum_Estimation.m`): Welch PSD estimation of the T4B code at baseband and after IF upconversion — confirms null-to-null bandwidth before transmission.
+**`Spectrum_Estimation.m`:** Welch PSD of T4B code at baseband and after IF upconversion — confirms null-to-null bandwidth.
 
 ---
 
-### 🔵 `OTFS/` — Next-Gen Waveform for High-Mobility Channels
+### 🔵 `OTFS_script.m` — Next-Gen Waveform for High-Doppler Channels
 
-OTFS (Orthogonal Time Frequency Space) modulation — the waveform designed for exactly the kind of fast-moving, high-Doppler environment a LEO satellite creates.
+OTFS (Orthogonal Time Frequency Space) modulation designed for the fast-moving, high-Doppler environment a LEO satellite creates.
 
-- 64×16 Delay-Doppler grid with 4-QAM modulation
-- Zak transform implemented via normalized DFT matrix (Fn)
-- Channel: Extended Typical Urban (ETU) model with Rayleigh fading, delay and Doppler taps
-- **Detector:** LMMSE in the time domain — optimal linear receiver for the DD channel
-- BER vs. SNR curve generated over 5000 frames per operating point
+**Implementation details (from source):**
+- 64×16 Delay-Doppler grid, 4-QAM modulation (`modSize=4`)
+- Zak transform via normalized DFT matrix `Fn = dftmtx(N)/norm(dftmtx(N))`
+- Channel: ETU model with Rayleigh fading; max UE speed 120 km/h → `ν_max = fc · (v_max/c)`
+- **Detector:** LMMSE in the time domain
+- BER vs. SNR over 5000 frames per operating point (`NFrame=5000`)
 
 OTFS fundamentally outperforms OFDM in high-Doppler scenarios — this module benchmarks exactly that.
 
@@ -95,20 +103,18 @@ OTFS fundamentally outperforms OFDM in high-Doppler scenarios — this module be
 ## Repository Structure
 
 ```
-├── Sat_Scenario/
-│   └── SatComm.m              # Full LEO scenario + link budget + KPIs
-├── Coding/
-│   ├── TC_128_64.m            # (128,64) LDPC TC decoder — Monte Carlo
-│   ├── TM_2048_1024_Fast.m    # (2048,1024) AR4JA TM decoder — optimized
-│   ├── TM_2048_1024_Slow.m    # Same — readable/reference version
-│   ├── 128_64_LDPCcode.mat    # Parity-check matrix for TC code
-│   └── AR4JA2048.mat          # Generator + parity-check matrix for TM code
-├── Ranging/
-│   ├── Ranging_Simulation.m   # T4B code gen, ACF, CAF acquisition
-│   └── Spectrum_Estimation.m  # PSD analysis at baseband and IF
-└── OTFS/
-    └── OTFS_script.m          # OTFS modulator, ETU channel, LMMSE detector
+├── SatComm.m              # Full LEO scenario + link budget + KPIs
+├── TC_128_64.m            # (128,64) LDPC TC decoder — Monte Carlo
+├── TM_2048_1024_Fast.m    # (2048,1024) AR4JA TM decoder — optimized
+├── TM_2048_1024_Slow.m    # Same — readable/reference version
+├── 128_64_LDPCcode.mat    # Parity-check matrix for TC code
+├── AR4JA2048.mat          # Generator + parity-check matrix for TM code
+├── Ranging_Simulation.m   # T4B code gen, ACF, CAF acquisition
+├── Spectrum_Estimation.m  # PSD analysis at baseband and IF
+└── OTFS_script.m          # OTFS modulator, ETU channel, LMMSE detector
 ```
+
+> `.mat` files must be in the MATLAB path before running the Coding scripts.
 
 ---
 
@@ -116,22 +122,11 @@ OTFS fundamentally outperforms OFDM in high-Doppler scenarios — this module be
 
 - **Satellite systems engineering** — orbit selection, link budget, antenna sizing, rain margin
 - **Channel coding** — belief propagation, NMS decoding, Tanner graphs, CCSDS standards
-- **Spread spectrum & GNSS** — PN sequence design, ambiguity function, acquisition theory
+- **Spread spectrum & GNSS** — PN sequence design, T4B Tausworthe codes, ambiguity function
 - **Modern waveform design** — OTFS, Delay-Doppler domain processing, LMMSE detection
-- **Statistical simulation** — Monte Carlo BER estimation, ITU-R propagation modeling
-- **MATLAB** — Satellite Communications Toolbox, signal processing, OOP scenario objects
+- **Statistical simulation** — Monte Carlo BER/BLER estimation, ITU-R P.618 propagation
+- **MATLAB** — Satellite Communications Toolbox, OOP scenario objects, signal processing
 
 ---
 
-## Tools & Environment
-
-- MATLAB R2023a or later
-- Satellite Communications Toolbox
-- Communications Toolbox
-- Signal Processing Toolbox
-
-> `.mat` files (parity-check matrices) must be in the MATLAB path before running the Coding scripts.
-
----
-
-*Academic project — Softer Defined Telecommunications, MSc Communications Engineering*
+*M.Sc. Communications Engineering — Politecnico di Torino*
